@@ -251,10 +251,10 @@ packages:
     dependency: "direct main"
     description:
       name: rapid_kit
-      sha256: "be33029bb522a88d4341cbc5261df3e084029afaee465cfe662421f29437b952"
+      sha256: "cf2ec472cb0245dcc1836e11cbdc53d58831b85ebcc0a758895f2d0db02b70a1"
       url: "https://tangeai.github.io/tivs-sdk-flutter-hosted"
     source: hosted
-    version: "1.9.0-alpha.9"
+    version: "1.9.0"
   sky_engine:
     dependency: transitive
     description: flutter
@@ -296,10 +296,10 @@ packages:
     dependency: transitive
     description:
       name: sync_http
-      sha256: "7f0cd72eca000d2e026bcd6f990b81d0ca06022ef4e32fb257b30d3d1014a961"
+      sha256: c98e5af8b82c620279a77463f3559eddd61017cc1c6502b57b62a07fff84b221
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.1"
+    version: "0.3.2"
   term_glyph:
     dependency: transitive
     description:

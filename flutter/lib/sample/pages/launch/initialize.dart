@@ -110,10 +110,13 @@ class RapidInitialize {
         SampleConstants.resolveVideoDecoderPreference(videoDecoderPreference);
     SampleConstants.applyVideoDecoderPreference(videoDecoderPreference);
 
-    int muxMode = SampleConstants.normalizeMuxMode(
-        await SharedPreferencesUtil.instance
-                .getInt(SampleConstants.storageKeyAppConfigMuxMode) ??
-            SampleConstants.switchOffValue);
+    final recordVideoCodec = await SharedPreferencesUtil.instance
+            .getInt(SampleConstants.storageKeyAppConfigRecordVideoCodec) ??
+        RecordVideoCodec.source.index;
+    SampleConstants.recordVideoCodec = recordVideoCodec >= 0 &&
+            recordVideoCodec < RecordVideoCodec.values.length
+        ? RecordVideoCodec.values[recordVideoCodec]
+        : RecordVideoCodec.source;
 
     final initialized = await RapidKit.initialize(Configurations(
         id: appId,
@@ -122,10 +125,7 @@ class RapidInitialize {
         debugging: runtimeLoggingEnable,
         environment: Environment.values[apiEnv]));
 
-    if (initialized) {
-      SampleConstants.applyMuxMode(muxMode);
-      await WifiAbility.set_network_logging_enabled(true);
-    }
+    if (initialized) await WifiAbility.set_network_logging_enabled(true);
     return initialized;
   }
 }
