@@ -2,42 +2,42 @@
   "assets": [
     {
       "kind": "guides",
-      "name": "tivs-flutter-1.9.0-guides.zip",
-      "sha256": "96b2869db0a97c9fd9ca84fc6b86c216faf0e7e0a5c19ae92c2d16fc746d08d1",
-      "size": 4029,
+      "name": "tivs-flutter-1.9.1-guides.zip",
+      "sha256": "2a17254023032116fd7b06da748de3493ef46b24f5b6369cbc7c16fb3435de40",
+      "size": 4024,
       "target": "all",
-      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.0/tivs-flutter-1.9.0-guides.zip"
+      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.1/tivs-flutter-1.9.1-guides.zip"
     },
     {
       "kind": "hosted-package",
-      "name": "rapid_kit-1.9.0.tar.gz",
-      "sha256": "cf2ec472cb0245dcc1836e11cbdc53d58831b85ebcc0a758895f2d0db02b70a1",
-      "size": 252228373,
+      "name": "rapid_kit-1.9.1.tar.gz",
+      "sha256": "89feee95f833d5129bf4ec4eaefc969d2b3a43149d951a309148baad31205256",
+      "size": 252977049,
       "target": "all",
-      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.0/rapid_kit-1.9.0.tar.gz"
+      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.1/rapid_kit-1.9.1.tar.gz"
     },
     {
       "kind": "metadata",
       "name": "delivery.json",
-      "sha256": "ac87fa922e0a2733511776db5da920e391a792d3e0e76b43894afd3ccdb0384e",
+      "sha256": "0e216a5fe9b68009e6b5b5b4d85353db2d45ceb13168328f12609deb5c376b5a",
       "size": 550,
       "target": "all",
-      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.0/delivery.json"
+      "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.1/delivery.json"
     }
   ],
   "dependencies": {
     "3rd.lock": "269e53eaaa8cd0752aaa48d31eab22b1f11177c83d723fefc4b29822c152f970",
-    "flutter.pubspec.lock": "15248e5e76025f7c0e338381a96727a2cf62e0bc603ccb37493b590ada14e0a2"
+    "flutter.pubspec.lock": "926ebb31aaf77baf9a5256be0757524841444232b589adbddc72a11446087cf3"
   },
   "hosted": {
-    "archive_sha256": "cf2ec472cb0245dcc1836e11cbdc53d58831b85ebcc0a758895f2d0db02b70a1",
-    "archive_url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.0/rapid_kit-1.9.0.tar.gz",
+    "archive_sha256": "89feee95f833d5129bf4ec4eaefc969d2b3a43149d951a309148baad31205256",
+    "archive_url": "https://github.com/tangeai/tivs-sdk-flutter-hosted/releases/download/v1.9.1/rapid_kit-1.9.1.tar.gz",
     "url": "https://tangeai.github.io/tivs-sdk-flutter-hosted",
-    "version": "1.9.0"
+    "version": "1.9.1"
   },
   "owner": "flutter",
-  "source_commit": "63a762d7976596dbd4f30c9b08eb5472e60a12c8",
-  "tag": "v1.9.0",
+  "source_commit": "6ec0db99c3103cc835ad0439b19b01ef32db4600",
+  "tag": "v1.9.1",
   "targets": [
     "android-arm64",
     "ios-arm64",
@@ -48,5 +48,5 @@
     "linux-arm64"
   ],
   "url": "https://github.com/tangeai/tivs-sdk-flutter-hosted",
-  "version": "1.9.0"
+  "version": "1.9.1"
 }
