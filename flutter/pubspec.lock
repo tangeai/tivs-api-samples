@@ -251,10 +251,10 @@ packages:
     dependency: "direct main"
     description:
       name: rapid_kit
-      sha256: "89feee95f833d5129bf4ec4eaefc969d2b3a43149d951a309148baad31205256"
+      sha256: "3f4dedf15d16d1f23cdc8b81ac68b002b01826cdad9f2c12f680015151076836"
       url: "https://tangeai.github.io/tivs-sdk-flutter-hosted"
     source: hosted
-    version: "1.9.1"
+    version: "1.10.0-rc.1"
   sky_engine:
     dependency: transitive
     description: flutter

@@ -6,6 +6,9 @@ class LocalReplayPlaybackController {
   bool _disposed = false;
 
   bool get active => _active;
+  Pipe? get diagnosticPipe => _state?._pipe;
+  String? get diagnosticConnectionState => _state?._connectionState;
+  String? get diagnosticRecordIndexError => _state?._recordIndexError;
 
   void start() {
     if (_disposed) return;
@@ -727,8 +730,16 @@ class _LocalReplayWidgetState extends State<LocalReplayWidget>
           _completeDownload(downloadPipe);
         }
       } else if (state == LocalReplayCaptureState.error) {
+        final String message;
+        if (errorCode == LocalReplayCapture.errorCodeMissingAudioTrack) {
+          message = "Video export incomplete: audio track missing ($errorCode)";
+        } else if (errorCode == LocalReplayCapture.errorCodeIncompleteTimeline) {
+          message = "Video export incomplete ($errorCode)";
+        } else {
+          message = "Video export failed ($errorCode)";
+        }
         _failDownload(
-          "Video export failed ($errorCode)",
+          message,
           downloadPipe: downloadPipe,
         );
       }

@@ -382,6 +382,8 @@ class _HomePageState extends LifecycleAwareState<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               homeTitle(context),
+              const SizedBox(height: 6),
+              const HomeBuildInfoBar(),
               const SizedBox(height: 10),
               _buildListContainer(),
             ],

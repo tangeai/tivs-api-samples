@@ -26,6 +26,7 @@ class _EventPageState extends LifecycleAwareState<EventPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: const ValueKey('rapid-event-page-root'),
       appBar: _buildTitleBar(context),
       body: _buildRootBody(context),
     );
@@ -37,6 +38,7 @@ class _EventPageState extends LifecycleAwareState<EventPage> {
           style: TextStyle(color: SampleThemeConfigure.colorPrimary, fontSize: 16)),
       backgroundColor: SampleThemeConfigure.colorBackground,
       leading: IconButton(
+        key: const ValueKey('rapid-event-back-action'),
         icon: const Icon(Icons.arrow_back, color: SampleThemeConfigure.colorPrimary),
         onPressed: () {
           Navigator.pop(context);
@@ -404,27 +406,36 @@ class _EventPageState extends LifecycleAwareState<EventPage> {
       categoriesLabel.add(category.categoryLabel ?? "");
     }
 
-    final eventsResp = await EventService.eventsByPage(
-        _deviceId, _selectedDate.toStandardDate(), _events.length,
-        catagoriesLabel: categoriesLabel, limit: _pageSize);
-    if (mounted) {
+    try {
+      final eventsResp = await EventService.eventsByPage(
+          _deviceId, _selectedDate.toStandardDate(), _events.length,
+          catagoriesLabel: categoriesLabel, limit: _pageSize);
+      if (!mounted) return;
       if (eventsResp.success) {
         final size = eventsResp.data?.length ?? 0;
 
         if (size < 1 && _events.isNotEmpty) {
           SnackTips.show(context, "没有更多数据了");
+          setState(() {
+            _eventsLoading = false;
+          });
           return;
         }
 
         if (size > 0) {
           _events.addAll(eventsResp.data!);
         }
-
+      } else {
+        SnackTips.show(context, "message: ${eventsResp.message}");
+      }
+      setState(() {
+        _eventsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) {
         setState(() {
           _eventsLoading = false;
         });
-      } else {
-        SnackTips.show(context, "message: ${eventsResp.message}");
       }
     }
   }

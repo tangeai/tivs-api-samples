@@ -40,6 +40,7 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
   int _bufferingMode = SampleConstants.bufferingMode;
   int _clockMode = SampleConstants.clockMode;
   int _videoDecoderPreference = SampleConstants.videoDecoderPreference;
+  int _muxMode = SampleConstants.switchOffValue;
   int _recordVideoCodec = SampleConstants.recordVideoCodec.index;
 
   @override
@@ -153,6 +154,7 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
         _clockModeWidget(),
       ],
       _videoDecoderPreferenceWidget(),
+      _muxModeWidget(),
       _recordVideoCodecWidget(),
     ];
 
@@ -281,11 +283,18 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
         _onPickVideoDecoderPreference);
   }
 
-  Widget _recordVideoCodecWidget() {
-    return _configRow('录制视频编码', _recordVideoCodecName[_recordVideoCodec],
+  Widget _muxModeWidget() => KeyedSubtree(
+        key: const ValueKey('rapid-config-mux-mode-row'),
+        child: _configRow('MP4 不转码直接写文件', _switchName[_muxMode], _onPickMuxModeSwitch,
+            subtitle: '关闭走老重编码路径，启用后录屏与云录像导出直接封装写入 MP4'),
+      );
+
+  Widget _recordVideoCodecWidget() => _configRow(
+        '录制视频编码',
+        _recordVideoCodecName[_recordVideoCodec],
         _onPickRecordVideoCodec,
-        subtitle: '固定 H.264 时，H.265 原视频也会录制为 H.264 MP4');
-  }
+        subtitle: '固定 H.264 时，H.265 原视频也会录制为 H.264 MP4',
+      );
 
   void _onPickBufferingMode() {
     showModalBottomSheet(
@@ -390,34 +399,57 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
     );
   }
 
+  void _onPickMuxModeSwitch() {
+    showModalBottomSheet(
+      backgroundColor: Colors.white,
+      context: context,
+      builder: (BuildContext context) => Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Wrap(
+          children: _switchValue
+              .map((int mode) => Container(
+                    margin: const EdgeInsets.only(bottom: 16.0),
+                    child: ListTile(
+                      title: Text(_switchName[mode]),
+                      onTap: () async {
+                        setState(() => _muxMode = mode);
+                        await SharedPreferencesUtil.instance.setInt(
+                            SampleConstants.storageKeyAppConfigMuxMode, _muxMode);
+                        SampleConstants.applyMuxMode(_muxMode);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
+    );
+  }
+
   void _onPickRecordVideoCodec() {
     showModalBottomSheet(
       backgroundColor: Colors.white,
       context: context,
-      builder: (BuildContext context) {
-        return Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Wrap(
-            children: _recordVideoCodecValue.map((int codec) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 16.0),
-                child: ListTile(
-                  title: Text(_recordVideoCodecName[codec]),
-                  onTap: () async {
-                    setState(() => _recordVideoCodec = codec);
-                    await SharedPreferencesUtil.instance.setInt(
-                        SampleConstants.storageKeyAppConfigRecordVideoCodec,
-                        codec);
-                    SampleConstants.recordVideoCodec =
-                        RecordVideoCodec.values[codec];
-                    Navigator.pop(context);
-                  },
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      },
+      builder: (BuildContext context) => Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Wrap(
+          children: _recordVideoCodecValue
+              .map((int codec) => Container(
+                    margin: const EdgeInsets.only(bottom: 16.0),
+                    child: ListTile(
+                      title: Text(_recordVideoCodecName[codec]),
+                      onTap: () async {
+                        setState(() => _recordVideoCodec = codec);
+                        await SharedPreferencesUtil.instance.setInt(
+                            SampleConstants.storageKeyAppConfigRecordVideoCodec, codec);
+                        SampleConstants.recordVideoCodec = RecordVideoCodec.values[codec];
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
     );
   }
 
@@ -757,6 +789,8 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
     SharedPreferencesUtil.instance.setInt(
         SampleConstants.storageKeyAppConfigVideoDecoderPreference,
         _videoDecoderPreference);
+    SharedPreferencesUtil.instance
+        .setInt(SampleConstants.storageKeyAppConfigMuxMode, _muxMode);
     SharedPreferencesUtil.instance.setInt(
         SampleConstants.storageKeyAppConfigRecordVideoCodec, _recordVideoCodec);
 
@@ -783,6 +817,7 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
           bufferingMs: fixedBufferingMs);
       Player.setDefaultClockMode(PlayerClockMode.values[_clockMode]);
       SampleConstants.applyVideoDecoderPreference(_videoDecoderPreference);
+      SampleConstants.applyMuxMode(_muxMode);
 
       messenger?.showSnackBar(
         SnackBar(
@@ -966,6 +1001,10 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
     localVideoDecoderPreference = SampleConstants.resolveVideoDecoderPreference(
         localVideoDecoderPreference);
 
+    int localMuxMode = SampleConstants.normalizeMuxMode(
+        await SharedPreferencesUtil.instance
+                .getInt(SampleConstants.storageKeyAppConfigMuxMode) ??
+            SampleConstants.switchOffValue);
     int localRecordVideoCodec = await SharedPreferencesUtil.instance
             .getInt(SampleConstants.storageKeyAppConfigRecordVideoCodec) ??
         RecordVideoCodec.source.index;
@@ -1006,6 +1045,7 @@ class _ConfigurePageState extends LifecycleAwareState<ConfigurePage> {
       _bufferingMode = localBufferingMode;
       _clockMode = localClockMode;
       _videoDecoderPreference = localVideoDecoderPreference;
+      _muxMode = localMuxMode;
       _recordVideoCodec = localRecordVideoCodec;
       _idController.text = _appId;
       _packageNameController.text = _packageName;

@@ -4,6 +4,7 @@ class CloudReplayDownloadButton extends StatelessWidget {
   final bool downloadInProgress;
   final bool currentDownload;
   final bool cancelEnabled;
+  final bool cancelling;
   final double progress;
   final VoidCallback onDownload;
   final VoidCallback onCancel;
@@ -13,6 +14,7 @@ class CloudReplayDownloadButton extends StatelessWidget {
     required this.downloadInProgress,
     required this.currentDownload,
     required this.cancelEnabled,
+    this.cancelling = false,
     required this.progress,
     required this.onDownload,
     required this.onCancel,
@@ -22,16 +24,21 @@ class CloudReplayDownloadButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final normalizedProgress = progress.clamp(0.0, 1.0);
     final percent = (normalizedProgress * 100).round();
-    final onPressed = currentDownload
-        ? (cancelEnabled ? onCancel : null)
-        : (downloadInProgress ? null : onDownload);
+    final isCancellingCurrent = currentDownload && cancelling;
+    final onPressed = isCancellingCurrent
+        ? null
+        : currentDownload
+            ? (cancelEnabled ? onCancel : null)
+            : ((downloadInProgress || cancelling) ? null : onDownload);
 
     return Tooltip(
-      message: currentDownload
-          ? cancelEnabled
-              ? "Downloading $percent%, tap to cancel"
-              : "Downloading $percent%"
-          : "下载",
+      message: isCancellingCurrent
+          ? "Cancelling download"
+          : currentDownload
+              ? cancelEnabled
+                  ? "Downloading $percent%, tap to cancel"
+                  : "Downloading $percent%"
+              : "下载",
       child: SizedBox(
         width: 60,
         height: 32,
@@ -50,24 +57,26 @@ class CloudReplayDownloadButton extends StatelessWidget {
             ),
             padding: EdgeInsets.zero,
           ),
-          child: currentDownload
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        value: normalizedProgress,
-                        strokeWidth: 2,
-                        backgroundColor:
-                            SampleThemeConfigure.colorPrimary.withOpacity(0.15),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text("$percent%", style: const TextStyle(fontSize: 11)),
-                  ],
-                )
-              : const Text("下载", style: TextStyle(fontSize: 12)),
+          child: isCancellingCurrent
+              ? const Text("取消中", style: TextStyle(fontSize: 11))
+              : currentDownload
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                            value: normalizedProgress,
+                            strokeWidth: 2,
+                            backgroundColor: SampleThemeConfigure.colorPrimary
+                                .withOpacity(0.15),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text("$percent%", style: const TextStyle(fontSize: 11)),
+                      ],
+                    )
+                  : const Text("下载", style: TextStyle(fontSize: 12)),
         ),
       ),
     );
@@ -129,12 +138,8 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
 
   late CloudReplayStream _streamOfDownload;
   late List<CloudReplayCapture> _downloadCaptures;
-  final Set<int> _completedDownloadCameras = <int>{};
-  final Map<int, double> _downloadProgress = <int, double>{};
-  bool _isDownloading = false;
-  bool _downloadCanCancel = false;
-  double _totalDownloadProgress = 0;
-  String? _downloadingRecordKey;
+  final CloudReplayDownloadController _downloadController =
+      CloudReplayDownloadController();
 
   int _currentPartStartTimestampInMs = 0;
   int _currentPartEndTimestampInMs = 0;
@@ -162,12 +167,14 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: const ValueKey('rapid-cloud-replay-page-root'),
       appBar: AppBar(
         title: const Text("云录像",
             style: TextStyle(
                 color: SampleThemeConfigure.colorPrimary, fontSize: 18)),
         backgroundColor: SampleThemeConfigure.colorBackground,
         leading: IconButton(
+          key: const ValueKey('rapid-cloud-replay-back-action'),
           icon: const Icon(Icons.arrow_back,
               color: SampleThemeConfigure.colorPrimary),
           onPressed: () {
@@ -674,7 +681,7 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
     bool isLast = false,
   }) {
     final isCurrentDownload =
-        _isDownloading && _downloadingRecordKey == _recordDownloadKey(record);
+        _downloadController.isCurrentRecord(_recordDownloadKey(record));
     return Container(
       margin: EdgeInsets.only(
         left: 16,
@@ -760,10 +767,13 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
                       key: ValueKey(
                         'cloud-replay-download-${record.startTimestampSecond}',
                       ),
-                      downloadInProgress: _isDownloading,
+                      downloadInProgress: _downloadController.isBusy,
                       currentDownload: isCurrentDownload,
-                      cancelEnabled: _downloadCanCancel,
-                      progress: isCurrentDownload ? _totalDownloadProgress : 0,
+                      cancelEnabled: _downloadController.canCancel,
+                      cancelling: _downloadController.isCancelling,
+                      progress: isCurrentDownload
+                          ? _downloadController.totalProgress
+                          : 0,
                       onDownload: () => _onDownloadRecord(record),
                       onCancel: _cancelDownload,
                     ),
@@ -926,15 +936,8 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
     _player1?.stop();
     _stream.stop();
     _player.stop();
-    _isDownloading = false;
-    for (final capture in _downloadCaptures) {
-      capture.onState = (_, __) {};
-      capture.onProgress = (_) {};
-      capture.stop();
-    }
-    _streamOfDownload.onRetrieveError = (_) {};
-    _streamOfDownload.onComplete = () {};
-    _streamOfDownload.stop();
+    _downloadController.dispose();
+    _stopNativeDownload();
 
     _player3?.destroy();
     _player2?.destroy();
@@ -956,55 +959,16 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
 
     _streamOfDownload = CloudReplayStream.create(_deviceId);
     _streamOfDownload.enableDebugging(SampleConstants.streamDebuggingEnabled);
-    _streamOfDownload.onComplete = () {
-      if (!mounted || !_isDownloading) return;
-      Logging.i(
-        _tag,
-        "[download] stream completed, record_key=$_downloadingRecordKey",
-      );
-    };
-    _streamOfDownload.onRetrieveError = (errorCode) {
-      if (!mounted) return;
-      _failDownload("Video download failed ($errorCode)");
-    };
 
-    _downloadCaptures = List<CloudReplayCapture>.generate(_cameraCount, (
-      cameraIndex,
-    ) {
-      final capture = CloudReplayCapture.create(
+    _downloadCaptures = List<CloudReplayCapture>.generate(
+      _cameraCount,
+      (cameraIndex) => CloudReplayCapture.create(
         _deviceId,
         _streamOfDownload,
         cameraIndex: cameraIndex,
-      );
-      capture.onState = (state, errorCode) {
-        if (!mounted) return;
-        Logging.i(
-          _tag,
-          "[download] capture state changed, record_key=$_downloadingRecordKey, camera_index=$cameraIndex, state=$state, error_code=$errorCode",
-        );
-        if (state == CloudReplayCaptureState.completed) {
-          _completedDownloadCameras.add(cameraIndex);
-          if (_completedDownloadCameras.length == _cameraCount) {
-            _completeDownload();
-          }
-        } else if (state == CloudReplayCaptureState.error) {
-          _failDownload("Video export failed ($errorCode)");
-        }
-      };
-      capture.onProgress = (progress) {
-        if (!mounted || !_isDownloading) return;
-        _downloadProgress[cameraIndex] = progress;
-        final total = _downloadProgress.values.fold<double>(
-              0,
-              (sum, value) => sum + value,
-            ) /
-            _cameraCount;
-        setState(() {
-          _totalDownloadProgress = total.clamp(0.0, 1.0);
-        });
-      };
-      return capture;
-    });
+      ),
+    );
+    _detachDownloadListeners();
 
     _stream.onComplete = () => Logging.i(
           _tag,
@@ -1297,115 +1261,200 @@ class _CloudReplayPageState extends LifecycleAwareState<CloudReplayPage>
     );
   }
 
-  void _onDownloadRecord(CloudRecordIndex record) async {
-    if (_isDownloading) return;
-    final granted = await RuntimePermissions.accessGranted(
-      PermissionType.gallery,
-    );
-    if (!granted) {
-      final ret = await RuntimePermissions.requestAccess(
-        PermissionType.gallery,
+  void _detachDownloadListeners() {
+    _streamOfDownload.onComplete = () {};
+    _streamOfDownload.onRetrieveError = (_) {};
+    for (final capture in _downloadCaptures) {
+      capture.onState = (_, __) {};
+      capture.onProgress = (_) {};
+    }
+  }
+
+  void _bindDownloadListeners(int sessionId) {
+    _streamOfDownload.onComplete = () {
+      if (!mounted || !_downloadController.isActive(sessionId)) return;
+      Logging.i(
+        _tag,
+        "[download] stream completed, session=$sessionId, record_key=${_downloadController.recordKey}",
       );
-      if (ret != PermissionState.granted) {
-        if (mounted) {
-          SnackTips.show(
-            context,
-            "Photo permission is required to save videos",
-          );
-        }
-        return;
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _isDownloading = true;
-      _downloadCanCancel = false;
-      _totalDownloadProgress = 0;
-      _downloadingRecordKey = _recordDownloadKey(record);
-    });
-    _completedDownloadCameras.clear();
-    _downloadProgress.clear();
-
-    // Generate gallery name based on record timestamp and device info
-    final dateTimeStr = _deviceTimeZone.formatFileTimestamp(
-      record.startTimestampSecond * 1000,
-    );
-
-    _streamOfDownload.stop();
-    final startResult = await _streamOfDownload.startDownload(
-      record.startTimestampSecond,
-      record.endTimestampSecond,
-      record.storageId,
-      fileNameList: record.isTimelapse ? record.files : null,
-    );
-    if (startResult.type == CloudReplayDownloadStartResultType.fileTooLong) {
-      if (!mounted) return;
-      _failDownload(_downloadStartErrorMessage(startResult));
-      return;
-    }
-    if (!startResult.success) {
-      if (!mounted) return;
-      _failDownload(_downloadStartErrorMessage(startResult));
-      return;
-    }
+    };
+    _streamOfDownload.onRetrieveError = (errorCode) {
+      if (!mounted || !_downloadController.isActive(sessionId)) return;
+      _failDownload("Video download failed ($errorCode)", sessionId: sessionId);
+    };
 
     for (var cameraIndex = 0;
         cameraIndex < _downloadCaptures.length;
         cameraIndex++) {
-      if (!mounted || !_isDownloading) return;
-      final started = await _downloadCaptures[cameraIndex].start(
-        record.startTimestampSecond,
-        record.endTimestampSecond,
-        galleryName: "$dateTimeStr-$_deviceName-camera$cameraIndex.mp4",
-      );
-      if (!mounted || !_isDownloading) return;
-      if (!started) {
-        _failDownload("Unable to create video export");
-        return;
-      }
+      final capture = _downloadCaptures[cameraIndex];
+      capture.onState = (state, errorCode) {
+        if (!mounted || !_downloadController.isActive(sessionId)) return;
+        Logging.i(
+          _tag,
+          "[download] capture state changed, session=$sessionId, record_key=${_downloadController.recordKey}, camera_index=$cameraIndex, state=$state, error_code=$errorCode",
+        );
+        if (state == CloudReplayCaptureState.completed) {
+          if (_downloadController.markCameraCompleted(
+            sessionId,
+            cameraIndex,
+            _cameraCount,
+          )) {
+            _completeDownload(sessionId);
+          }
+        } else if (state == CloudReplayCaptureState.error) {
+          _failDownload("Video export failed ($errorCode)",
+              sessionId: sessionId);
+        }
+      };
+      capture.onProgress = (progress) {
+        if (!mounted || !_downloadController.isActive(sessionId)) return;
+        final updated = _downloadController.updateProgress(
+          sessionId,
+          cameraIndex,
+          progress,
+          _cameraCount,
+        );
+        if (updated != null) {
+          setState(() {});
+        }
+      };
     }
-    setState(() {
-      _downloadCanCancel = true;
-    });
   }
 
-  void _completeDownload() {
-    if (!mounted || !_isDownloading) return;
-    Logging.i(_tag, "[download] completed, record_key=$_downloadingRecordKey");
-    _stopDownload();
-    SnackTips.show(context, "Video download completed");
-  }
-
-  void _failDownload(String message) {
-    if (!mounted || !_isDownloading) return;
-    Logging.i(
-      _tag,
-      "[download] failed, record_key=$_downloadingRecordKey, message=$message",
-    );
-    _stopDownload();
-    SnackTips.show(context, message);
-  }
-
-  void _cancelDownload() {
-    if (!mounted || !_isDownloading || !_downloadCanCancel) return;
-    Logging.i(_tag, "[download] cancelled, record_key=$_downloadingRecordKey");
-    _stopDownload();
-    SnackTips.show(context, "Video download cancelled");
-  }
-
-  void _stopDownload() {
+  void _stopNativeDownload() {
+    _detachDownloadListeners();
     for (final capture in _downloadCaptures) {
       capture.stop();
     }
     _streamOfDownload.stop();
-    _completedDownloadCameras.clear();
-    _downloadProgress.clear();
-    setState(() {
-      _isDownloading = false;
-      _downloadCanCancel = false;
-      _totalDownloadProgress = 0;
-      _downloadingRecordKey = null;
+  }
+
+  void _onDownloadRecord(CloudRecordIndex record) async {
+    final sessionId = _downloadController.beginStarting(
+      _recordDownloadKey(record),
+    );
+    if (sessionId == null) return;
+    setState(() {});
+
+    await _downloadController.runStartingSession(
+      sessionId: sessionId,
+      onCleanupNative: _stopNativeDownload,
+      onError: (error) {
+        Logging.i(_tag, "[download] start exception, session=$sessionId, error=$error");
+        if (!mounted) return;
+        setState(() {});
+        SnackTips.show(context, "Unable to start video download");
+      },
+      action: (markNativeStarted) async {
+        final granted = await RuntimePermissions.accessGranted(
+          PermissionType.gallery,
+        );
+        if (!mounted || !_downloadController.isActive(sessionId)) return;
+        if (!granted) {
+          final ret = await RuntimePermissions.requestAccess(
+            PermissionType.gallery,
+          );
+          if (!mounted || !_downloadController.isActive(sessionId)) return;
+          if (ret != PermissionState.granted) {
+            if (_downloadController.abortStarting(sessionId)) {
+              setState(() {});
+            }
+            SnackTips.show(
+              context,
+              "Photo permission is required to save videos",
+            );
+            return;
+          }
+        }
+
+        final dateTimeStr = _deviceTimeZone.formatFileTimestamp(
+          record.startTimestampSecond * 1000,
+        );
+
+        _stopNativeDownload();
+        _bindDownloadListeners(sessionId);
+        markNativeStarted();
+        final startResult = await _streamOfDownload.startDownload(
+          record.startTimestampSecond,
+          record.endTimestampSecond,
+          record.storageId,
+          fileNameList: record.isTimelapse ? record.files : null,
+        );
+        if (!mounted || !_downloadController.isActive(sessionId)) {
+          if (startResult.success) {
+            _streamOfDownload.stop();
+          }
+          return;
+        }
+        if (!startResult.success) {
+          _failDownload(
+            _downloadStartErrorMessage(startResult),
+            sessionId: sessionId,
+          );
+          return;
+        }
+
+        for (var cameraIndex = 0;
+            cameraIndex < _downloadCaptures.length;
+            cameraIndex++) {
+          if (!mounted || !_downloadController.isActive(sessionId)) return;
+          final started = await _downloadCaptures[cameraIndex].start(
+            record.startTimestampSecond,
+            record.endTimestampSecond,
+            galleryName: "$dateTimeStr-$_deviceName-camera$cameraIndex.mp4",
+          );
+          if (!mounted || !_downloadController.isActive(sessionId)) return;
+          if (!started) {
+            _failDownload("Unable to create video export", sessionId: sessionId);
+            return;
+          }
+        }
+        if (!mounted || !_downloadController.markDownloading(sessionId)) return;
+        setState(() {});
+      },
+    );
+  }
+
+  void _completeDownload(int sessionId) {
+    final recordKey = _downloadController.recordKey;
+    if (!mounted || !_downloadController.complete(sessionId)) return;
+    Logging.i(
+      _tag,
+      "[download] completed, session=$sessionId, record_key=$recordKey",
+    );
+    _stopNativeDownload();
+    setState(() {});
+    SnackTips.show(context, "Video download completed");
+  }
+
+  void _failDownload(String message, {required int sessionId}) {
+    final recordKey = _downloadController.recordKey;
+    if (!mounted || !_downloadController.fail(sessionId)) return;
+    Logging.i(
+      _tag,
+      "[download] failed, session=$sessionId, record_key=$recordKey, message=$message",
+    );
+    _stopNativeDownload();
+    setState(() {});
+    SnackTips.show(context, message);
+  }
+
+  void _cancelDownload() {
+    if (!mounted) return;
+    final recordKey = _downloadController.recordKey;
+    final cancelToken = _downloadController.beginCancelling();
+    if (cancelToken == null) return;
+    setState(() {});
+    Logging.i(
+      _tag,
+      "[download] cancelled, cancel_token=$cancelToken, record_key=$recordKey",
+    );
+    _stopNativeDownload();
+    SnackTips.show(context, "Video download cancelled");
+    _downloadController.scheduleCancelCooldown(cancelToken, () {
+      if (mounted) {
+        setState(() {});
+      }
     });
   }
 

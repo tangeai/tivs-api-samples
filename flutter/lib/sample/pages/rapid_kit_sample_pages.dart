@@ -26,6 +26,8 @@ import '../components/qr_scanner_page.dart';
 import '../utils/system_ui.dart';
 import 'setting/primary_channel_capability.dart';
 import 'connection.dart';
+import 'home/home_build_info.dart';
+export 'home/home_build_info.dart';
 import 'setting/alarm_tone_demo_dialog.dart';
 
 part 'lan/lan_discovery.dart';
@@ -41,6 +43,7 @@ part 'assist/assistant.dart';
 part 'media/audio_configure_overlay.dart';
 part 'binding/binding.dart';
 part 'media/cloud_replay.dart';
+part 'media/cloud_replay_download_controller.dart';
 part 'media/cloud_replay_timeline.dart';
 part 'binding/connect.dart';
 part 'event/event.dart';

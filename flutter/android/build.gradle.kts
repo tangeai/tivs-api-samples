@@ -17,6 +17,15 @@ allprojects {
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
     }
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            when ("${requested.group}:${requested.name}:${requested.version}") {
+                "androidx.test:runner:1.2+" -> useVersion("1.3.0")
+                "androidx.test:rules:1.2+" -> useVersion("1.2.0")
+                "androidx.test.espresso:espresso-core:3.3+" -> useVersion("3.3.0")
+            }
+        }
+    }
 }
 
 val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()

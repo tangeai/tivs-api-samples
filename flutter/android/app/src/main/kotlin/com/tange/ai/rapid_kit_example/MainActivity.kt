@@ -44,7 +44,7 @@ class MainActivity: FlutterActivity() {
                 "getPreferencesInt" -> {
                     val defaultValue = call.argument<Int>("defaultValue") ?: 0
                     if (key != null) {
-                        val value = prefs.getInt(key, defaultValue)
+                        val value = SafePreferencesStore.getInt(prefs, key, defaultValue)
                         result.success(value)
                     } else {
                         result.error("INVALID_ARGUMENT", "Key is not valid for getPreferencesInt", null)
@@ -62,7 +62,7 @@ class MainActivity: FlutterActivity() {
                 "getPreferencesString" -> {
                     val defaultValue = call.argument<String>("defaultValue") ?: ""
                     if (key != null) {
-                        val value = prefs.getString(key, defaultValue)
+                        val value = SafePreferencesStore.getString(prefs, key, defaultValue)
                         result.success(value)
                     } else {
                         result.error("INVALID_ARGUMENT", "Key is not valid for getPreferencesString", null)
@@ -80,7 +80,7 @@ class MainActivity: FlutterActivity() {
                 "getPreferencesBool" -> {
                     val defaultValue = call.argument<Boolean>("defaultValue") ?: false
                     if (key != null) {
-                        val value = prefs.getBoolean(key, defaultValue)
+                        val value = SafePreferencesStore.getBool(prefs, key, defaultValue)
                         result.success(value)
                     } else {
                         result.error("INVALID_ARGUMENT", "Key is not valid for getPreferencesBool", null)
